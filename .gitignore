@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Test music is shared via Drive, not git
+audio/
+
+# Generated results: only keep the empty figures folder in git
+results/*
+!results/figures/
+results/figures/*
+!results/figures/.gitkeep
