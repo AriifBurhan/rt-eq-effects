@@ -116,6 +116,7 @@ def main(argv: list[str] | None = None) -> None:
     if chain.missing:
         warn(f"not implemented yet, skipped: {', '.join(chain.missing)}")
     configure_chain(chain, args.preset, args.param)
+    chain.reset()  # smoothers start on the preset values: no glide at the file start
 
     x = read_audio(args.input)
     if len(x) == 0:
