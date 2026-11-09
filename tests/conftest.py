@@ -9,10 +9,10 @@ from __future__ import annotations
 import pytest
 
 from dsp.common import Processor
-from dsp.gain import Gain
+from dsp.eq import GraphicEQ
 
 ALL_PROCESSORS: list[type[Processor]] = [
-    Gain,
+    GraphicEQ,
 ]
 
 # Settings used by the contract tests, keyed by class name.
@@ -23,7 +23,10 @@ ALL_PROCESSORS: list[type[Processor]] = [
 # Classes that are not listed are tested at their default settings (the
 # effects' defaults already change the sound). Bypass is always switched off.
 TEST_PARAMS: dict[str, dict[str, float]] = {
-    "Gain": {"gain_db": 6.0},
+    # All bands at 0 dB would be an identity: use a mixed boost/cut setting.
+    "GraphicEQ": {"band_0_gain_db": 6.0, "band_2_gain_db": -6.0,
+                  "band_5_gain_db": 9.0, "band_7_gain_db": -12.0,
+                  "band_9_gain_db": 4.0, "q": 2.0},
 }
 
 
