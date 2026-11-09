@@ -10,9 +10,11 @@ import pytest
 
 from dsp.common import Processor
 from dsp.eq import GraphicEQ
+from dsp.eq_fir import FIRGraphicEQ
 
 ALL_PROCESSORS: list[type[Processor]] = [
     GraphicEQ,
+    FIRGraphicEQ,   # offline only, but it must follow the same contract
 ]
 
 # Settings used by the contract tests, keyed by class name.
@@ -27,6 +29,9 @@ TEST_PARAMS: dict[str, dict[str, float]] = {
     "GraphicEQ": {"band_0_gain_db": 6.0, "band_2_gain_db": -6.0,
                   "band_5_gain_db": 9.0, "band_7_gain_db": -12.0,
                   "band_9_gain_db": 4.0, "q": 2.0},
+    "FIRGraphicEQ": {"band_0_gain_db": 6.0, "band_2_gain_db": -6.0,
+                     "band_5_gain_db": 9.0, "band_7_gain_db": -12.0,
+                     "band_9_gain_db": 4.0},
 }
 
 

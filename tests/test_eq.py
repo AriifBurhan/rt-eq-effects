@@ -1,11 +1,14 @@
-"""GraphicEQ-specific tests (the general contract is in test_contract.py)."""
+"""GraphicEQ and FIRGraphicEQ tests (the general contract is in test_contract.py)."""
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
+import dsp.eq
 from dsp.common import FS
-from dsp.eq import BAND_FREQS, N_BANDS, GraphicEQ, peaking_sos
+from dsp.eq import (BAND_FREQS, MAX_FILTER_GAIN_DB, N_BANDS, GraphicEQ,
+                    cascade_response_db, correct_gains, peaking_sos)
+from dsp.eq_fir import FIRGraphicEQ
 from tests.signals import impulse, sine, stereo, white_noise
 
 
@@ -99,6 +102,104 @@ def test_param_change_glides_to_new_gain():
 
 def test_frequency_response_uses_current_settings():
     eq = make_eq(band_3_gain_db=-12.0)
-    assert eq.frequency_response(BAND_FREQS[3])[0] == pytest.approx(-12.0, abs=1e-9)
+    assert eq.frequency_response(BAND_FREQS[3])[0] == pytest.approx(-12.0, abs=0.01)
     eq.set_param("band_3_gain_db", 0.0)
     assert np.max(np.abs(eq.frequency_response(BAND_FREQS))) < 1e-9
+
+
+# ------------------------------------------------- band interaction correction
+
+CORRECTION_SETTINGS = {
+    "single_band": [0, 0, 0, 0, 0, 12, 0, 0, 0, 0],
+    "bass_boost": [12, 12, 12, 0, 0, 0, 0, 0, 0, 0],
+    "alternating": [12, -12] * 5,
+    "rock": [0, 4, 3, 0, 0, 0, 0, 3, 4, 0],
+    "random": list(np.round(np.random.default_rng(7).uniform(-12, 12, N_BANDS), 1)),
+}
+
+
+def band_params(gains) -> dict[str, float]:
+    return {f"band_{i}_gain_db": float(g) for i, g in enumerate(gains)}
+
+
+@pytest.mark.parametrize("setting", CORRECTION_SETTINGS)
+def test_correction_hits_slider_values_at_band_centres(setting):
+    """With correction on (default Q), every band centre is within 0.05 dB of its slider."""
+    gains = CORRECTION_SETTINGS[setting]
+    eq = make_eq(**band_params(gains))
+    np.testing.assert_allclose(eq.frequency_response(BAND_FREQS), gains, atol=0.05)
+
+
+def test_correction_off_uses_slider_values():
+    gains = CORRECTION_SETTINGS["rock"]
+    eq = make_eq(correction=0, **band_params(gains))
+    np.testing.assert_array_equal(eq.filter_gains_db(), gains)
+
+
+@pytest.mark.parametrize("q", [0.5, 1.41, 4.0])
+@pytest.mark.parametrize("setting", CORRECTION_SETTINGS)
+def test_correction_is_never_worse(q, setting):
+    """Even when a target is unreachable (very wide bands), the corrected gains
+    stay bounded and the error does not grow."""
+    target = np.array(CORRECTION_SETTINGS[setting], dtype=float)
+    corrected = correct_gains(target, q)
+    err = lambda g: np.max(np.abs(cascade_response_db(g, q, BAND_FREQS) - target))
+    assert np.all(np.abs(corrected) <= MAX_FILTER_GAIN_DB)
+    assert err(corrected) <= err(target) + 1e-9
+
+
+def test_correction_runs_only_when_a_slider_moves(monkeypatch):
+    """The correction is computed once per change, not in every block."""
+    calls = []
+    original = dsp.eq.correct_gains
+    monkeypatch.setattr(dsp.eq, "correct_gains", lambda *a: calls.append(1) or original(*a))
+    eq = make_eq(**band_params(CORRECTION_SETTINGS["rock"]))
+    calls.clear()
+    x = stereo(white_noise(0.2))
+    process_in_blocks(eq, x)
+    assert calls == []                      # nothing changed -> no correction
+    eq.set_param("band_4_gain_db", 5.0)
+    eq.set_param("band_5_gain_db", -3.0)    # two moves before the next block
+    process_in_blocks(eq, x)
+    assert len(calls) == 1                  # computed once, at the next block start
+
+
+# ------------------------------------------------------------ FIR equalizer
+
+def make_fir(numtaps: int = 1025, **params: float) -> FIRGraphicEQ:
+    fir = FIRGraphicEQ(numtaps=numtaps)
+    for name, value in params.items():
+        fir.set_param(name, value)
+    fir.reset()
+    return fir
+
+
+def test_fir_is_linear_phase():
+    """Symmetric impulse response h[n] = h[L-1-n] -> constant group delay."""
+    fir = make_fir(**band_params(CORRECTION_SETTINGS["rock"]))
+    h = process_in_blocks(fir, stereo(impulse(fir.numtaps)))[:, 0]
+    np.testing.assert_allclose(h, h[::-1], atol=1e-6)
+    assert fir.delay_samples == (fir.numtaps - 1) // 2
+
+
+def test_flat_fir_is_a_pure_delay():
+    """All bands at 0 dB: the output is the input delayed by (L-1)/2 samples."""
+    fir = make_fir()
+    x = stereo(white_noise(0.3))
+    y = process_in_blocks(fir, x)
+    d = fir.delay_samples
+    np.testing.assert_allclose(y[d:], x[:-d], atol=1e-5)
+
+
+def test_longer_fir_is_more_accurate():
+    """Frequency resolution ~ fs / L: the 4097-tap filter follows the bass bands better."""
+    gains = CORRECTION_SETTINGS["rock"]
+    errors = [np.max(np.abs(make_fir(n, **band_params(gains)).frequency_response(BAND_FREQS)
+                            - gains)) for n in (1025, 4097)]
+    assert errors[1] < errors[0]
+    assert errors[1] < 0.6
+
+
+def test_fir_rejects_even_length():
+    with pytest.raises(ValueError):
+        FIRGraphicEQ(numtaps=1024)
