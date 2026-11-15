@@ -11,10 +11,12 @@ import pytest
 from dsp.common import Processor
 from dsp.eq import GraphicEQ
 from dsp.eq_fir import FIRGraphicEQ
+from dsp.output import OutputStage
 
 ALL_PROCESSORS: list[type[Processor]] = [
     GraphicEQ,
     FIRGraphicEQ,   # offline only, but it must follow the same contract
+    OutputStage,
 ]
 
 # Settings used by the contract tests, keyed by class name.
@@ -32,6 +34,8 @@ TEST_PARAMS: dict[str, dict[str, float]] = {
     "FIRGraphicEQ": {"band_0_gain_db": 6.0, "band_2_gain_db": -6.0,
                      "band_5_gain_db": 9.0, "band_7_gain_db": -12.0,
                      "band_9_gain_db": 4.0},
+    # +12 dB makes the test noise (peak 0.5) hit the limiter.
+    "OutputStage": {"gain_db": 12.0},
 }
 
 
