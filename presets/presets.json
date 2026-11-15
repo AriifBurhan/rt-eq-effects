@@ -1,0 +1,14 @@
+{
+  "Flat": {},
+  "Rock": {"eq.band_1_gain_db": 4, "eq.band_2_gain_db": 3, "eq.band_7_gain_db": 3, "eq.band_8_gain_db": 4},
+  "Pop": {"eq.band_1_gain_db": 2, "eq.band_2_gain_db": 3, "eq.band_5_gain_db": 2, "eq.band_6_gain_db": 3, "eq.band_8_gain_db": 2,
+          "chorus.bypass": 0, "chorus.mix": 0.25},
+  "Classical": {"eq.band_0_gain_db": 2, "eq.band_1_gain_db": 2, "eq.band_8_gain_db": 2, "eq.band_9_gain_db": 3,
+                "reverb.bypass": 0, "reverb.rt60_s": 1.8, "reverb.mix": 0.2},
+  "Vocal": {"eq.band_4_gain_db": 2, "eq.band_5_gain_db": 4, "eq.band_6_gain_db": 3, "eq.band_1_gain_db": -3},
+  "Bass Boost": {"eq.band_0_gain_db": 8, "eq.band_1_gain_db": 6, "eq.band_2_gain_db": 3},
+  "Concert Hall": {"reverb.bypass": 0, "reverb.rt60_s": 2.5, "reverb.mix": 0.3},
+  "Guitar Crunch": {"distortion.bypass": 0, "distortion.drive_db": 22, "distortion.tone_hz": 3500,
+                    "distortion.level_db": -8, "eq.band_3_gain_db": 2, "eq.band_7_gain_db": -2,
+                    "echo.bypass": 0, "echo.delay_ms": 320, "echo.feedback": 0.25, "echo.mix": 0.2}
+}

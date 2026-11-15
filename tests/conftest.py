@@ -11,12 +11,21 @@ import pytest
 from dsp.common import Processor
 from dsp.eq import GraphicEQ
 from dsp.eq_fir import FIRGraphicEQ
+from dsp.effects.distortion import Distortion
+from dsp.effects.echo import Echo
+from dsp.effects.modulation import Chorus, Flanger
+from dsp.effects.reverb import SchroederReverb
 from dsp.output import OutputStage
 
 ALL_PROCESSORS: list[type[Processor]] = [
     GraphicEQ,
     FIRGraphicEQ,   # offline only, but it must follow the same contract
     OutputStage,
+    Echo,
+    Chorus,
+    Flanger,
+    SchroederReverb,
+    Distortion,
 ]
 
 # Settings used by the contract tests, keyed by class name.
