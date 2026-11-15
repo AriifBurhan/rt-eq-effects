@@ -76,6 +76,8 @@ class AudioEngine:
         self._audio = np.zeros((0, N_CHANNELS), dtype=DTYPE)
         self._pos = 0
         self._loop = True
+        self._mode = None            # "file" or "input": what to restart in set_block_size
+        self._input_device = None
         self.finished = False
         self.reset_stats()
 
@@ -89,6 +91,10 @@ class AudioEngine:
         require_sounddevice()
         self.stop()
         self._prepare(audio, loop)
+        self._open_file_stream()
+
+    def _open_file_stream(self) -> None:
+        self._mode = "file"
         self._stream = sd.OutputStream(
             samplerate=self.fs, blocksize=self.block_size, channels=N_CHANNELS,
             dtype="float32", latency=self.latency, callback=self._file_callback,
@@ -110,6 +116,8 @@ class AudioEngine:
         self.stop()
         in_device = device if device is not None else sd.default.device[0]
         in_channels = min(N_CHANNELS, int(sd.query_devices(in_device, "input")["max_input_channels"]))
+        self._mode = "input"
+        self._input_device = device
         self.finished = False
         self.reset_stats()
         self.chain.reset()
@@ -132,6 +140,19 @@ class AudioEngine:
         if self._saved_switch_interval is not None:
             sys.setswitchinterval(self._saved_switch_interval)
             self._saved_switch_interval = None
+
+    def set_block_size(self, block_size: int) -> None:
+        """Change the block size; a running stream is restarted where it was
+        (the file keeps its position, the filter states are kept)."""
+        was_running = self.running
+        self.stop()
+        self.block_size = block_size
+        if not was_running:
+            return
+        if self._mode == "file":
+            self._open_file_stream()
+        elif self._mode == "input":
+            self.start_input(self._input_device)
 
     @property
     def running(self) -> bool:
