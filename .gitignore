@@ -12,3 +12,8 @@ results/*
 !results/figures/
 results/figures/*
 !results/figures/.gitkeep
+
+# PyInstaller output (Windows app build)
+build/
+dist/
+selftest.log
