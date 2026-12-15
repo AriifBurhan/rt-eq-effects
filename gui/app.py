@@ -254,7 +254,7 @@ class EqualizerApp:
 
     # ------------------------------------------------------------ actions
     def choose_file(self) -> None:
-        path = filedialog.askopenfilename(filetypes=[("Audio", "*.wav *.flac *.ogg *.aiff"),
+        path = filedialog.askopenfilename(filetypes=[("Audio", "*.wav *.flac *.mp3 *.ogg *.aiff"),
                                                      ("All files", "*.*")])
         if path:
             self.file_path = path

@@ -1,6 +1,6 @@
 @echo off
 rem Run every measurement on THIS computer's sound card and rebuild the report.
-rem Before: put the three test songs (WAV or FLAC) into the audio folder.
+rem Before: put the three test songs (WAV, FLAC or MP3) into the audio folder.
 rem Double-click this file, or run it from cmd in the project folder.
 cd /d "%~dp0"
 
@@ -18,9 +18,9 @@ echo [1/5] Installing the packages...
 .venv\Scripts\python -m pip install -q -r requirements.txt python-docx || goto :error
 
 set "MUSIC="
-for %%f in (audio\*.wav audio\*.flac) do if not defined MUSIC set "MUSIC=%%f"
+for %%f in (audio\*.wav audio\*.flac audio\*.mp3) do if not defined MUSIC set "MUSIC=%%f"
 if not defined MUSIC (
-    echo No song found. Put your three test songs ^(WAV or FLAC^) into the audio folder.
+    echo No song found. Put your three test songs ^(WAV, FLAC or MP3^) into the audio folder.
     goto :error
 )
 echo Using "%MUSIC%" for the spectrograms and the latency measurement.

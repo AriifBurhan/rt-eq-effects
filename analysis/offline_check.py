@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = ROOT / "results"
 OUT_DIR = RESULTS_DIR / "offline"
 PRESETS = ("Flat", "Rock", "Concert Hall")
-AUDIO_EXT = {".wav", ".flac", ".ogg", ".aiff", ".aif"}
+AUDIO_EXT = {".wav", ".flac", ".mp3", ".ogg", ".aiff", ".aif"}
 
 
 def synthetic_tracks() -> list[Path]:

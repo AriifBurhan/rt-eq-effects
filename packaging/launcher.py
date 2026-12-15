@@ -97,11 +97,14 @@ def selftest(log_path: str) -> int:
         import numpy as np
         import soundfile as sf
         from offline import read_audio
-        path = Path(tempfile.gettempdir()) / "rt_eq_selftest.wav"
-        sf.write(path, np.zeros(4410, dtype=np.float32), 48000)      # mono, 48 kHz
-        x = read_audio(str(path))
-        path.unlink()
-        return f"read/resample ok, shape {x.shape}"
+        shapes = []
+        for ext, fmt in ((".wav", "WAV"), (".mp3", "MP3")):
+            path = Path(tempfile.gettempdir()) / f"rt_eq_selftest{ext}"
+            tone = 0.1 * np.sin(2 * np.pi * 440 * np.arange(4800) / 48000).astype(np.float32)
+            sf.write(path, tone, 48000, format=fmt)                  # mono, 48 kHz
+            shapes.append(f"{fmt} {read_audio(str(path)).shape}")
+            path.unlink()
+        return "read/resample ok: " + ", ".join(shapes)
 
     def gui():
         import tkinter as tk
