@@ -62,6 +62,7 @@ class Report:
                 body.remove(child)
         self.n_fig = 0
         self.n_tab = 0
+        self.listening_table = 0
         # Look styles up by id: LibreOffice saves the names as "Heading 1",
         # which python-docx would not find by name.
         self._styles = {st.style_id: st for st in self.doc.styles}
@@ -639,12 +640,78 @@ def results_realtime(r: Report) -> None:
             "--device`, then run this report script again; the table and Figure 11 are filled in automatically.]",
             highlight=True)
     r.figure(FIGURES / "latency_vs_blocksize.png", "Latency and CPU load versus block size.")
-    r.p("The latency grows linearly with the block size. The mean RTF is far below 1 for every block size, but "
-        "it is higher for small blocks because every block has a fixed Python call overhead. The maximum RTF is "
-        "the critical value: a short hiccup of the operating system or of Python (for example garbage collection) "
-        "uses a large part of a 2.9 ms block, and for N = 128 single blocks exceeded RTF = 1, which would cause "
-        "an underrun. The timing values depend strongly on the computer; on a shared cloud machine they vary "
-        "from run to run. We therefore recommend N = 512 for playback from files and N = 256 for live input.")
+    r.p(realtime_discussion(lat))
+
+
+def latency_summary(lat: list[dict]) -> dict:
+    """Facts for the text, taken from results/latency.csv."""
+    device = not lat[0]["mode"].startswith("offline")
+    blocks = [int(x["block_size"]) for x in lat]
+    rtf_max = {int(x["block_size"]): float(x["rtf_max"]) for x in lat}
+    rtf_mean = [float(x["rtf_mean"]) for x in lat]
+    under = {int(x["block_size"]): int(float(x["underruns"])) for x in lat} if device else {}
+    total = {int(x["block_size"]): float(x["total_latency_ms"]) for x in lat} if device else {}
+    safe = [b for b in blocks if rtf_max[b] < 0.5 and under.get(b, 0) == 0]
+    return {"device": device, "blocks": blocks, "rtf_max": rtf_max, "rtf_mean": rtf_mean, "under": under,
+            "total": total, "over_one": [b for b in blocks if rtf_max[b] > 1.0],
+            "with_underruns": [b for b in blocks if under.get(b, 0) > 0],
+            "recommended": safe[0] if safe else blocks[-1]}
+
+
+def join_blocks(blocks: list[int]) -> str:
+    return ", ".join(f"N = {b}" for b in blocks)
+
+
+def realtime_discussion(lat: list[dict]) -> str:
+    f = latency_summary(lat)
+    worst = max(f["blocks"], key=lambda b: f["rtf_max"][b])
+    text = ("The latency grows linearly with the block size"
+            + (f", from {f['total'][f['blocks'][0]]:.1f} ms in total at N = {f['blocks'][0]} to "
+               f"{f['total'][f['blocks'][-1]]:.1f} ms at N = {f['blocks'][-1]}. " if f["device"] else ". ")
+            + f"The mean RTF stays between {min(f['rtf_mean']):.2f} and {max(f['rtf_mean']):.2f}, far below 1; it is "
+              "higher for small blocks because every block has a fixed Python call overhead. The maximum RTF is the "
+              "critical value: a short hiccup of the operating system or of Python (for example garbage collection) "
+              "uses a large part of a short block. ")
+    if f["over_one"]:
+        text += (f"For {join_blocks(f['over_one'])} single blocks exceeded RTF = 1 "
+                 f"(highest {f['rtf_max'][worst]:.2f}), which can cause an underrun. ")
+    else:
+        text += f"No block exceeded RTF = 1 (highest value {f['rtf_max'][worst]:.2f} at N = {worst}). "
+    if f["device"]:
+        if f["with_underruns"]:
+            text += ("Underruns were counted for " + ", ".join(
+                f"N = {b} ({f['under'][b]})" for b in f["with_underruns"]) + ". ")
+        else:
+            text += "No underrun occurred at any block size during the 20 s measurements. "
+        text += (f"On the presentation computer we therefore use N = {f['recommended']} (total latency "
+                 f"{f['total'][f['recommended']]:.1f} ms), the smallest block size that stayed well below "
+                 "RTF = 1 without underruns.")
+    else:
+        text += ("The timing values depend strongly on the computer; on a shared cloud machine they vary from run "
+                 "to run. We therefore recommend N = 512 for playback from files and N = 256 for live input.")
+    return text
+
+
+LISTENING_CSV = HERE / "listening_tests.csv"
+
+
+def listening_rows() -> list[list[str]]:
+    """Rows of docs/report/listening_tests.csv (comma or semicolon separated, as Excel saves it)."""
+    if not LISTENING_CSV.exists():
+        return []
+    raw = LISTENING_CSV.read_bytes()
+    for encoding in ("utf-8-sig", "cp1254"):            # Excel on a Turkish Windows may save cp1254
+        try:
+            text = raw.decode(encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+    lines = [line for line in text.splitlines() if line.strip()]
+    if len(lines) < 2:
+        return []
+    delimiter = ";" if lines[0].count(";") > lines[0].count(",") else ","
+    rows = list(csv.reader(lines[1:], delimiter=delimiter))
+    return [(row + [""] * 4)[:4] for row in rows if any(cell.strip() for cell in row)]
 
 
 def results_check_gui(r: Report) -> None:
@@ -723,8 +790,16 @@ def problems(r: Report) -> None:
         "−6 to −12 dB and raise the playback volume instead.",
     ], numbered=True)
     r.h2("Listening tests")
-    r.p("[To be completed by the team: informal listening tests with the three test songs (genres, presets, "
-        "effects, observations), as planned in the proposal.]", highlight=True)
+    rows = listening_rows()
+    if rows:
+        r.listening_table = r.n_tab + 1
+        r.p("Informal listening tests were made with the test sounds and the three test songs, as planned in the "
+            f"proposal (Table {r.listening_table}).")
+        r.table(["Sound / song", "Setting", "Playback device", "Observation"], rows,
+                "Informal listening tests.", widths=[3.2, 3.0, 2.6, 5.8], size=9, center=False)
+    else:
+        r.p("[To be completed by the team: fill in docs/report/listening_tests.csv (sound or song, setting, "
+            "playback device, observation, one test per line) and run this script again.]", highlight=True)
 
 
 def conclusion(r: Report) -> None:
@@ -746,8 +821,18 @@ def conclusion(r: Report) -> None:
         "GIL had to be managed carefully. Between the band centres the IIR equalizer can still deviate by a few "
         "dB for extreme settings, and on loud recordings the limiter hides part of the equalizer boost unless the "
         "output gain is lowered.")
-    r.p("[To be completed after the sound-card measurement: the measured device latency, total latency and "
-        "number of underruns, and the conclusion from the listening tests.]", highlight=True)
+    f = latency_summary(read_csv("latency.csv"))
+    if f["device"]:
+        b = f["recommended"]
+        r.p(f"On the presentation computer the total latency was {f['total'][b]:.1f} ms at N = {b}, and "
+            + ("no underrun occurred at any block size." if not f["with_underruns"] else
+               "underruns appeared only for " + join_blocks(f["with_underruns"]) + ".")
+            + (f" The results of the listening tests are listed in Table {r.listening_table}."
+               if listening_rows() else ""))
+    missing = ([] if f["device"] else ["the measured device latency, total latency and number of underruns"]) + \
+              ([] if listening_rows() else ["the conclusion from the listening tests"])
+    if missing:
+        r.p("[To be completed: " + " and ".join(missing) + ".]", highlight=True)
     r.p("Possible future work: shelving filters for the lowest and highest bands or a parallel equalizer [6], a "
         "look-ahead limiter or automatic gain compensation, a measured round-trip latency with a loop-back "
         "cable, and an implementation of the audio thread in a compiled language for lower and more stable "
