@@ -118,6 +118,14 @@ def write_csv(rows: list[dict]) -> Path:
     return path
 
 
+def read_csv() -> list[dict]:
+    """results/latency.csv back as rows with numbers (e.g. measured on another computer)."""
+    with open(RESULTS_DIR / "latency.csv", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    return [{k: (v if k == "mode" else int(v) if k == "block_size" else float(v)) for k, v in r.items()}
+            for r in rows]
+
+
 def plot(rows: list[dict]) -> Path:
     """Left: latency (stacked: our block + device buffers). Right: mean / max RTF."""
     blocks = [str(r["block_size"]) for r in rows]
@@ -134,6 +142,8 @@ def plot(rows: list[dict]) -> Path:
                          fontsize=8, color=INK_SECONDARY)
     else:
         ax_lat.bar_label(bars, fmt="%.1f", padding=2, fontsize=8, color=INK_SECONDARY)
+    # Leave room above the bars for the legend (bars can be almost equally high).
+    ax_lat.set_ylim(0, 1.45 * float(np.max(block_ms + device_ms)))
     ax_lat.set_xlabel("Block size (samples)")
     ax_lat.set_ylabel("Latency (ms)")
     ax_lat.set_title("Latency")
@@ -166,7 +176,13 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--offline", action="store_true", help="no sound card: measure CPU load only")
     p.add_argument("--latency", default="low", choices=["low", "high"],
                    help="device buffer size requested from PortAudio (default: low)")
+    p.add_argument("--from-csv", action="store_true",
+                   help="do not measure: redraw the figure from results/latency.csv")
     args = p.parse_args(argv)
+    if args.from_csv:
+        apply_style()
+        print("saved", plot(read_csv()))
+        return
 
     chain = ProcessingChain()
     print("modules in the chain:", ", ".join(chain.modules),

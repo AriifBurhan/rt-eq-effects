@@ -1,0 +1,5 @@
+block_size,block_ms,device_latency_ms,rtf_mean,rtf_max,underruns,total_latency_ms,seconds,mode
+128,2.9025,101.5873,0.4589,1.5329,0,104.4898,20.0,device (low)
+256,5.805,104.4898,0.3101,0.7485,0,110.2948,20.0,device (low)
+512,11.61,92.8798,0.2116,0.4842,0,104.4898,20.0,device (low)
+1024,23.22,92.8798,0.1709,0.2725,0,116.0998,20.0,device (low)

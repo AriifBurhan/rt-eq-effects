@@ -611,7 +611,8 @@ def results_effects(r: Report) -> None:
     r.table(["Effect", "Median (ms)", "Mean (ms)", "Max (ms)", "Mean RTF"],
             [[x["effect"].capitalize(), num(x["median_ms"], 3), num(x["mean_ms"], 3), num(x["max_ms"], 2),
               num(x["rtf_mean"], 3)] for x in timing],
-            "Processing time of one 512-sample stereo block (11.6 ms of audio) at the default settings.",
+            "Processing time of one 512-sample stereo block (11.6 ms of audio) at the default settings "
+            "(development environment).",
             widths=[3.0, 2.6, 2.6, 2.6, 2.6])
     r.p("Every effect needs well below 1 ms per block on average (the design goal was 2 ms), thanks to the "
         "vectorized chunk processing of the feedback delay lines.")
@@ -664,28 +665,48 @@ def join_blocks(blocks: list[int]) -> str:
 
 def realtime_discussion(lat: list[dict]) -> str:
     f = latency_summary(lat)
-    worst = max(f["blocks"], key=lambda b: f["rtf_max"][b])
-    text = ("The latency grows linearly with the block size"
-            + (f", from {f['total'][f['blocks'][0]]:.1f} ms in total at N = {f['blocks'][0]} to "
-               f"{f['total'][f['blocks'][-1]]:.1f} ms at N = {f['blocks'][-1]}. " if f["device"] else ". ")
-            + f"The mean RTF stays between {min(f['rtf_mean']):.2f} and {max(f['rtf_mean']):.2f}, far below 1; it is "
-              "higher for small blocks because every block has a fixed Python call overhead. The maximum RTF is the "
-              "critical value: a short hiccup of the operating system or of Python (for example garbage collection) "
-              "uses a large part of a short block. ")
+    blocks = f["blocks"]
+    block_ms = {int(x["block_size"]): float(x["block_ms"]) for x in lat}
+    worst = max(blocks, key=lambda b: f["rtf_max"][b])
+    text = (f"The block buffer N/f_s grows linearly with the block size, from {block_ms[blocks[0]]:.1f} ms to "
+            f"{block_ms[blocks[-1]]:.1f} ms. ")
+    if f["device"]:
+        dev = [float(x["device_latency_ms"]) for x in lat]
+        tot = list(f["total"].values())
+        if min(dev) > 2 * block_ms[blocks[-1]]:
+            text += (f"On this computer, however, the device latency reported by the audio driver was "
+                     f"{min(dev):.0f}\u2013{max(dev):.0f} ms for every block size, so the driver's own buffers, "
+                     f"not the block size, set the total latency ({min(tot):.0f}\u2013{max(tot):.0f} ms). The default "
+                     "Windows driver interface (MME) uses large buffers; a low-latency interface such as WASAPI or "
+                     "ASIO would be needed to benefit from small blocks. ")
+        else:
+            text += (f"Together with the device latency ({min(dev):.1f}\u2013{max(dev):.1f} ms) the total latency "
+                     f"grows from {f['total'][blocks[0]]:.1f} ms at N = {blocks[0]} to "
+                     f"{f['total'][blocks[-1]]:.1f} ms at N = {blocks[-1]}. ")
+    meets = [b for b, m in zip(blocks, f["rtf_mean"]) if m < 0.3]
+    text += (f"The mean RTF stays between {min(f['rtf_mean']):.2f} and {max(f['rtf_mean']):.2f}, below 1 for "
+             "every block size; it is higher for small blocks because every block has a fixed Python call "
+             "overhead. "
+             + (f"The design target of a mean RTF below 0.3 is met for {join_blocks(meets)}. " if meets else
+                "The design target of a mean RTF below 0.3 is not met. ")
+             + "The maximum RTF is the critical value: a short hiccup of the operating system or of Python (for "
+               "example garbage collection) uses a large part of a short block. ")
     if f["over_one"]:
         text += (f"For {join_blocks(f['over_one'])} single blocks exceeded RTF = 1 "
-                 f"(highest {f['rtf_max'][worst]:.2f}), which can cause an underrun. ")
+                 f"(highest {f['rtf_max'][worst]:.2f})"
+                 + (", but no underrun occurred because the large device buffer absorbed these delays. "
+                    if f["device"] and not f["with_underruns"] else ", which can cause an underrun. "))
     else:
         text += f"No block exceeded RTF = 1 (highest value {f['rtf_max'][worst]:.2f} at N = {worst}). "
     if f["device"]:
         if f["with_underruns"]:
             text += ("Underruns were counted for " + ", ".join(
                 f"N = {b} ({f['under'][b]})" for b in f["with_underruns"]) + ". ")
-        else:
+        elif not f["over_one"]:
             text += "No underrun occurred at any block size during the 20 s measurements. "
         text += (f"On the presentation computer we therefore use N = {f['recommended']} (total latency "
-                 f"{f['total'][f['recommended']]:.1f} ms), the smallest block size that stayed well below "
-                 "RTF = 1 without underruns.")
+                 f"{f['total'][f['recommended']]:.1f} ms), the smallest block size whose maximum RTF stayed below "
+                 "0.5 without underruns.")
     else:
         text += ("The timing values depend strongly on the computer; on a shared cloud machine they vary from run "
                  "to run. We therefore recommend N = 512 for playback from files and N = 256 for live input.")
@@ -776,7 +797,8 @@ def problems(r: Report) -> None:
         "spectrum is drawn with blitting to keep the GUI thread short.",
         "**Large device latency.** sounddevice uses large “high latency” device buffers by default, "
         "which hid the effect of the block size (34.8 ms at N = 128). The engine requests “low latency” "
-        "(8.7 ms at N = 128 on the test device).",
+        "(8.7 ms at N = 128 on the test device). On the presentation computer the default Windows driver "
+        "still adds about 100 ms (Table 7); a WASAPI or ASIO device would be needed for lower latency.",
         "**Glide at the start of processed files.** After loading a preset, the smoothers moved from 0 dB to the "
         "preset values during the first 100 ms. The offline tool now resets the chain after loading a preset.",
         "**Missing modules in the Windows application.** The chain loads the effect modules by name, which "
