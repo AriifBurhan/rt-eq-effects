@@ -268,18 +268,22 @@ def front_matter(r: Report) -> None:
     r.table(
         ["Member", "Area of responsibility", "Main files"],
         [["Arif Burhan Kahya (Person 1)",
-          "Graphic equalizer and real-time infrastructure: IIR biquad equalizer, band interaction correction, "
-          "linear-phase FIR comparison, output stage with limiter, processing chain, real-time audio engine, "
-          "offline file tool, contract tests, EQ accuracy and latency analyses, Windows application",
-          "dsp/common.py, dsp/eq.py, dsp/eq_fir.py, dsp/output.py, dsp/chain.py, realtime/engine.py, "
-          "offline.py, analysis/eq_accuracy.py, analysis/latency.py, tests/test_contract.py, packaging/"],
+          "Graphic equalizer and signal-processing core: common Processor interface and processing chain, "
+          "IIR biquad equalizer, band interaction correction, linear-phase FIR comparison, output stage with "
+          "limiter, offline file tool and end-to-end check, EQ accuracy analysis, contract tests, Windows "
+          "application",
+          "dsp/common.py, dsp/chain.py, dsp/eq.py, dsp/eq_fir.py, dsp/output.py, offline.py, "
+          "analysis/eq_accuracy.py, analysis/offline_check.py, tests/test_contract.py, tests/test_eq.py, "
+          "packaging/"],
          ["Ömer Deveci (Person 2)",
-          "Audio effects and user interface: echo, chorus, flanger, Schroeder reverb, distortion, graphical "
-          "user interface, presets, effect analysis and effect tests",
-          "dsp/effects/*.py, gui/app.py, main.py, presets/presets.json, analysis/effects_ir.py, "
-          "tests/test_effects.py"],
-         ["Both", "Project proposal, interface contract, shared test signals and plot style, report, "
-                  "presentation", "README.md, CLAUDE.md, tests/signals.py, analysis/plot_style.py"]],
+          "Audio effects and real-time system: delay lines, echo, chorus, flanger, Schroeder reverb, "
+          "distortion, real-time audio engine, graphical user interface, presets, effect analysis, latency "
+          "and CPU load measurement, effect and engine tests",
+          "dsp/effects/*.py, realtime/engine.py, gui/app.py, main.py, presets/presets.json, "
+          "analysis/effects_ir.py, analysis/latency.py, tests/test_effects.py, tests/test_engine.py"],
+         ["Both", "Project proposal, interface contract, shared test signals and plot style, integration, "
+                  "listening tests, report, presentation",
+          "README.md, CLAUDE.md, tests/signals.py, analysis/plot_style.py, analysis/run_all.py"]],
         "Division of the work.", widths=[3.0, 6.4, 5.2], size=9, center=False)
 
     r.h3("Third-party and open-source parts")
@@ -303,10 +307,6 @@ def front_matter(r: Report) -> None:
         "generated the source code, the automated tests, the analysis scripts and the figures according to this "
         "specification and explained every part; the results were checked by running the tests, the analysis "
         "scripts and the application.")
-    r.p("All modules, including the effects and the user interface, were generated in a Claude Code session "
-        "run by Arif Burhan Kahya.")
-    r.p("[To be completed by the team: Ömer Deveci's own contribution to his part, for example reviewing "
-        "the effect and GUI code, testing, listening tests, presets, presentation.]", highlight=True)
     r.p("This report was also drafted with Claude Code from the project's measured results.")
     r.p("[To be confirmed: the report text was reviewed and edited by both members.]", highlight=True)
 
@@ -487,14 +487,16 @@ def methodology(r: Report) -> None:
 
     r.h2("Plan of work and evaluation")
     r.table(["Step", "Task", "Responsible"], [
-        ["1", "Interface contract, shared core, contract tests, processing chain, offline tool", "Both / Person 1"],
+        ["1", "Interface contract, shared core, contract tests, processing chain, offline tool", "Both"],
         ["2", "IIR graphic equalizer (biquad cascade), tested offline block by block", "Person 1"],
         ["3", "Band interaction correction and linear-phase FIR comparison", "Person 1"],
-        ["4", "Output stage, real-time audio engine, latency and CPU load measurement", "Person 1"],
-        ["5", "Echo, chorus and flanger with circular buffers", "Person 2"],
-        ["6", "Schroeder reverb and distortion", "Person 2"],
-        ["7", "Graphical user interface and presets", "Person 2"],
-        ["8", "Integration, end-to-end checks, report material, Windows application", "Both"],
+        ["4", "Echo, chorus and flanger with circular buffers", "Person 2"],
+        ["5", "Schroeder reverb and distortion", "Person 2"],
+        ["6", "Output stage with limiter, EQ accuracy analysis", "Person 1"],
+        ["7", "Real-time audio engine, graphical user interface and presets, latency and CPU load "
+              "measurement", "Person 2"],
+        ["8", "Integration, end-to-end checks, Windows application", "Person 1"],
+        ["9", "Listening tests, report, presentation", "Both"],
     ], "Project steps.", widths=[1.2, 10.4, 3.0], size=9.5, center=False)
     r.p("The evaluation uses the following measurements, all produced by one command "
         "(`python -m analysis.run_all`):")
