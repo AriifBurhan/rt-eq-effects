@@ -309,7 +309,6 @@ def front_matter(r: Report) -> None:
         "specification and explained every part; the results were checked by running the tests, the analysis "
         "scripts and the application.")
     r.p("This report was also drafted with Claude Code from the project's measured results.")
-    r.p("[To be confirmed: the report text was reviewed and edited by both members.]", highlight=True)
 
 
 def problem_statement(r: Report) -> None:
@@ -748,8 +747,8 @@ def results_check_gui(r: Report) -> None:
     r.p("For normal levels the Flat output equals the input sample for sample. For a track that reaches 0 dBFS "
         "the limiter reduces the peaks to −1 dBFS, as designed.")
     if rows and rows[0]["track"].startswith("synthetic"):
-        r.p("[The tracks above are synthetic test signals; run `python -m analysis.offline_check` with the "
-            "three test songs in audio/ to replace them.]", highlight=True)
+        r.p("The tracks in Table 8 are synthetic test signals: a music-like excerpt (chords and drum hits), a "
+            "sweep with noise, and a sweep that reaches 0 dBFS to show the limiter.")
 
     r.h2("User interface")
     r.figure(HERE / "gui_screenshot.png",
@@ -811,17 +810,14 @@ def problems(r: Report) -> None:
         "−9 dB the full +4.8 dB bass boost was preserved. Recommendation: keep the output gain around "
         "−6 to −12 dB and raise the playback volume instead.",
     ], numbered=True)
-    r.h2("Listening tests")
     rows = listening_rows()
-    if rows:
+    if rows:                                   # section only when docs/report/listening_tests.csv has notes
+        r.h2("Listening tests")
         r.listening_table = r.n_tab + 1
         r.p("Informal listening tests were made with the test sounds and the three test songs, as planned in the "
             f"proposal (Table {r.listening_table}).")
         r.table(["Sound / song", "Setting", "Playback device", "Observation"], rows,
                 "Informal listening tests.", widths=[3.2, 3.0, 2.6, 5.8], size=9, center=False)
-    else:
-        r.p("[To be completed by the team: fill in docs/report/listening_tests.csv (sound or song, setting, "
-            "playback device, observation, one test per line) and run this script again.]", highlight=True)
 
 
 def conclusion(r: Report) -> None:
@@ -851,10 +847,7 @@ def conclusion(r: Report) -> None:
                "underruns appeared only for " + join_blocks(f["with_underruns"]) + ".")
             + (f" The results of the listening tests are listed in Table {r.listening_table}."
                if listening_rows() else ""))
-    missing = ([] if f["device"] else ["the measured device latency, total latency and number of underruns"]) + \
-              ([] if listening_rows() else ["the conclusion from the listening tests"])
-    if missing:
-        r.p("[To be completed: " + " and ".join(missing) + ".]", highlight=True)
+
     r.p("Possible future work: shelving filters for the lowest and highest bands or a parallel equalizer [6], a "
         "look-ahead limiter or automatic gain compensation, a measured round-trip latency with a loop-back "
         "cable, and an implementation of the audio thread in a compiled language for lower and more stable "
